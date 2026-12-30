@@ -1,0 +1,51 @@
+{% extends "dashboard/base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Devices & Transfers" %}{% endblock %}
+{% block page_heading %}{% trans "Devices & Transfers" %}{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-transparent fw-semibold">{% trans "Registered Devices" %}</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0">
+          <thead><tr><th>{% trans "Fingerprint" %}</th><th>{% trans "Product" %}</th><th>{% trans "Customer" %}</th><th>{% trans "Status" %}</th></tr></thead>
+          <tbody>
+            {% for d in devices %}
+            <tr>
+              <td><code>{{ d.device_fingerprint|slice:":16" }}…</code></td>
+              <td>{{ d.product.name_en }}</td>
+              <td>{{ d.customer.company_name_en }}</td>
+              <td><span class="badge {% if d.status == 'active' %}bg-success{% else %}bg-secondary{% endif %}">{{ d.status }}</span></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-3">{% trans "No devices registered." %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-transparent fw-semibold">{% trans "Transfer Requests" %}</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0">
+          <thead><tr><th>{% trans "License" %}</th><th>{% trans "Type" %}</th><th>{% trans "Status" %}</th></tr></thead>
+          <tbody>
+            {% for t in transfers %}
+            <tr>
+              <td><code>{{ t.license.masked_key }}</code></td>
+              <td>{{ t.transfer_type }}</td>
+              <td><span class="badge bg-primary">{{ t.status }}</span></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="3" class="text-center text-muted py-3">{% trans "No transfer requests." %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

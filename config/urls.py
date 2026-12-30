@@ -3,6 +3,7 @@
 from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
+from django.views.generic import RedirectView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from apps.accounts.admin import restrict_admin_site
@@ -14,9 +15,11 @@ admin.site.site_title = settings.BRANDING["APP_NAME"]
 admin.site.index_title = "Restricted Superuser Console"
 
 urlpatterns = [
+    path("", RedirectView.as_view(pattern_name="dashboard:overview", permanent=False)),
     path("health/", include("apps.core.urls")),
     path("i18n/", include("django.conf.urls.i18n")),
     path("v1/", include("apps.activations.urls_v1")),
+    path("dashboard/", include("apps.dashboard.urls")),
     path("portal/", include("apps.portal.urls")),
     path("api/v2/accounts/", include("apps.accounts.urls")),
     path("api/v2/products/", include("apps.products.urls")),

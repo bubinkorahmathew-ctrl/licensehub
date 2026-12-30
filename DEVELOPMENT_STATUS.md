@@ -9,10 +9,9 @@
 ---
 
 ## Summary
-- **Completed:** Phases **1–8** (audit, Django 5.2 scaffold, Docker Compose `8801`, `accounts` RBAC/MFA/AuditLog, `products` pre-seeded catalog, `customers` + CSV I/O, `licensing` + CSPRNG/HMAC/Ed25519 rotation, `activations` V1/V2/VanFlow + offline engine, `devices` + transfers/recovery, `billing` + real MRR/ARR, `notifications` Celery Beat `30,15,7,3,1,0`d EN/AR, `diagnostics` `LIC-001`–`LIC-016` redacted console, `portal` isolated `/portal/` + `/api/v2/portal/`)
-- **Pending:** Phases 9–10
-- **Tests Passed / Failed:** **36 passed / 0 failed** (`pytest`, Django 5.2.20, 0 warnings; Ruff `All checks passed!`)
-- **Next Phase:** **Phase 9** — `dashboard` (Custom Bootstrap 5 Admin Portal, Chart.js real DB-backed charts, Bootstrap Icons, Light & Dark mode, English LTR + Arabic RTL, Sparkwings branding `#102A43`/`#2563EB`/`#F97316`/`#F4F7FB`/`#16A34A`/`#DC2626`).
+- **Completed:** Phases **1–9**
+- **Pending:** **Phase 10** (Final hardening, `import_legacy_v1` migration command, concurrency & security E2E tests, Nginx staging/cutover reverse proxy config, GitHub Actions CI/CD, deployment & cutover runbook)
+- **Tests Passed / Failed:** **37 passed / 0 failed** (`pytest`, Django 5.2.20, 0 warnings; Ruff `All checks passed!`)
 
 ---
 
@@ -27,6 +26,6 @@
 | **5** | `activations` (V1/V2/VanFlow APIs, row locking, nonce guard, Offline Engine) | **Completed** | **29 passed / 0 failed** | `393c6b9` |
 | **6** | `devices` (registry, signal sync, transfers, TradeFlow JSON import, recovery) | **Completed** | **31 passed / 0 failed** | `c4f6878` |
 | **7** | `billing` (payments, renewals, real MRR/ARR) & `notifications` (Celery Beat EN/AR) | **Completed** | **34 passed / 0 failed** | `e4ea505` |
-| **8** | `diagnostics` (`LIC-001`–`LIC-016`) & `portal` (isolated `/portal/` self-service) | **Completed** | **36 passed / 0 failed** | `apps/diagnostics/`, `apps/portal/`, `templates/portal/home.html` |
-| **9** | `dashboard` (Bootstrap 5 Admin Portal, Chart.js, Light/Dark, EN LTR / AR RTL) | **Pending** | — | Awaiting Phase 8 review & approval |
-| **10** | Hardening, `import_legacy_v1`, E2E concurrency/compat suite, Nginx config, CI/CD, cutover runbook | **Pending** | — | — |
+| **8** | `diagnostics` (`LIC-001`–`LIC-016`) & `portal` (isolated `/portal/` self-service) | **Completed** | **36 passed / 0 failed** | `42dabbe` |
+| **9** | `dashboard` (Bootstrap 5 Admin Portal, Chart.js, Light/Dark, EN LTR / AR RTL, Sparkwings branding) | **Completed** | **37 passed / 0 failed** | `apps/dashboard/`, `templates/dashboard/*`, `tests/test_dashboard.py` |
+| **10** | Hardening, `import_legacy_v1`, E2E concurrency/compat suite, Nginx config, CI/CD, cutover runbook | **Pending** | — | Final phase! |

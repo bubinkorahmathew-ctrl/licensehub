@@ -1,0 +1,41 @@
+{% extends "dashboard/base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Billing & MRR" %}{% endblock %}
+{% block page_heading %}{% trans "Billing, Payments & Real MRR/ARR" %}{% endblock %}
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="card sw-kpi-card sw-success"><div class="card-body">
+    <div class="text-muted small">{% trans "MRR by Currency" %}</div>
+    {% for cur, amt in revenue.mrr_by_currency.items %}<div class="fw-bold">{{ cur }} {{ amt }}</div>{% empty %}<div class="text-muted">0.00</div>{% endfor %}
+  </div></div></div>
+  <div class="col-md-4"><div class="card sw-kpi-card"><div class="card-body">
+    <div class="text-muted small">{% trans "ARR by Currency" %}</div>
+    {% for cur, amt in revenue.arr_by_currency.items %}<div class="fw-bold">{{ cur }} {{ amt }}</div>{% empty %}<div class="text-muted">0.00</div>{% endfor %}
+  </div></div></div>
+  <div class="col-md-4"><div class="card sw-kpi-card sw-orange"><div class="card-body">
+    <div class="text-muted small">{% trans "Pending Renewals" %}</div>
+    <div class="fs-3 fw-bold">{{ revenue.pending_renewals_count }}</div>
+  </div></div></div>
+</div>
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-transparent fw-semibold">{% trans "Recent Payments" %}</div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>{% trans "Receipt" %}</th><th>{% trans "Customer" %}</th><th>{% trans "Amount" %}</th><th>{% trans "Method" %}</th><th>{% trans "Status" %}</th></tr></thead>
+      <tbody>
+        {% for p in payments %}
+        <tr>
+          <td><code>{{ p.receipt_number }}</code></td>
+          <td>{{ p.customer.company_name_en }}</td>
+          <td>{{ p.currency }} {{ p.amount }}</td>
+          <td>{{ p.method }}</td>
+          <td><span class="badge {% if p.status == 'paid' %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ p.status }}</span></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-4">{% trans "No payments recorded yet." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

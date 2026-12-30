@@ -1,0 +1,27 @@
+{% extends "dashboard/base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Customers" %}{% endblock %}
+{% block page_heading %}{% trans "Customers Directory" %}{% endblock %}
+{% block content %}
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>{% trans "Code" %}</th><th>{% trans "Company (EN)" %}</th><th>{% trans "Company (AR)" %}</th><th>{% trans "Email" %}</th><th>{% trans "VAT" %}</th><th>{% trans "Country" %}</th></tr></thead>
+      <tbody>
+        {% for c in customers %}
+        <tr>
+          <td><code>{{ c.customer_code }}</code></td>
+          <td>{{ c.company_name_en }}</td>
+          <td dir="rtl">{{ c.company_name_ar }}</td>
+          <td>{{ c.email }}</td>
+          <td>{{ c.vat_number }}</td>
+          <td>{{ c.country }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-4">{% trans "No customers found." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

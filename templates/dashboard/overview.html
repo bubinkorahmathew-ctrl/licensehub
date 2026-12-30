@@ -1,0 +1,124 @@
+{% extends "dashboard/base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Overview" %}{% endblock %}
+{% block page_heading %}{% trans "Executive Overview" %}{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">
+    <div class="card sw-kpi-card sw-success"><div class="card-body">
+      <div class="text-muted small">{% trans "Active Licenses" %}</div>
+      <div class="fs-2 fw-bold">{{ kpis.active_licenses }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="card sw-kpi-card"><div class="card-body">
+      <div class="text-muted small">{% trans "Active Customers" %}</div>
+      <div class="fs-2 fw-bold">{{ kpis.customers }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="card sw-kpi-card sw-orange"><div class="card-body">
+      <div class="text-muted small">{% trans "Expiring (30 Days)" %}</div>
+      <div class="fs-2 fw-bold">{{ kpis.expiring_30d }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="card sw-kpi-card sw-danger"><div class="card-body">
+      <div class="text-muted small">{% trans "Open Diagnostics" %}</div>
+      <div class="fs-2 fw-bold">{{ kpis.unresolved_diagnostics }}</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-transparent fw-semibold">{% trans "Licenses by Product" %}</div>
+      <div class="card-body"><canvas id="productChart" height="220"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-transparent fw-semibold">{% trans "Licenses by Status" %}</div>
+      <div class="card-body"><canvas id="statusChart" height="220"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-transparent fw-semibold">{% trans "Activations Trend (6M)" %}</div>
+      <div class="card-body"><canvas id="trendChart" height="220"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-transparent fw-semibold">{% trans "Expiring Soon (30 Days)" %}</div>
+      <div class="table-responsive">
+        <table class="table table-hover table-sm mb-0">
+          <thead><tr><th>{% trans "Customer" %}</th><th>{% trans "Product" %}</th><th>{% trans "Key" %}</th><th>{% trans "Expires" %}</th></tr></thead>
+          <tbody>
+            {% for lic in expiring_licenses %}
+            <tr>
+              <td>{{ lic.customer.company_name_en }}</td>
+              <td>{{ lic.product.name_en }}</td>
+              <td><code>{{ lic.masked_key }}</code></td>
+              <td>{{ lic.expires_at|date:"Y-m-d" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-muted text-center py-3">{% trans "No licenses expiring within 30 days." %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-transparent fw-semibold">{% trans "Recent Audit Events" %}</div>
+      <div class="table-responsive">
+        <table class="table table-hover table-sm mb-0">
+          <thead><tr><th>{% trans "Action" %}</th><th>{% trans "Actor" %}</th><th>{% trans "Time" %}</th></tr></thead>
+          <tbody>
+            {% for ev in recent_audit %}
+            <tr>
+              <td><code>{{ ev.action }}</code></td>
+              <td>{{ ev.actor_email|default:"system" }}</td>
+              <td class="text-muted small">{{ ev.created_at|date:"Y-m-d H:i" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="3" class="text-muted text-center py-3">{% trans "No audit events recorded yet." %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  const chartData = {{ chart_data_json|safe }};
+  const palette = ["#2563EB", "#F97316", "#16A34A", "#102A43", "#DC2626", "#64748B"];
+  new Chart(document.getElementById("productChart"), {
+    type: "doughnut",
+    data: { labels: chartData.productLabels, datasets: [{ data: chartData.productCounts, backgroundColor: palette }] },
+    options: { responsive: true, plugins: { legend: { position: "bottom" } } }
+  });
+  new Chart(document.getElementById("statusChart"), {
+    type: "bar",
+    data: { labels: chartData.statusLabels, datasets: [{ label: "Licenses", data: chartData.statusCounts, backgroundColor: "#2563EB" }] },
+    options: { responsive: true, plugins: { legend: { display: false } } }
+  });
+  new Chart(document.getElementById("trendChart"), {
+    type: "line",
+    data: { labels: chartData.trendLabels, datasets: [{ label: "Activations", data: chartData.trendCounts, borderColor: "#F97316", tension: 0.3, fill: false }] },
+    options: { responsive: true, plugins: { legend: { display: false } } }
+  });
+</script>
+{% endblock %}

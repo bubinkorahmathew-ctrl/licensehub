@@ -1,0 +1,28 @@
+{% extends "dashboard/base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Licenses" %}{% endblock %}
+{% block page_heading %}{% trans "License Inventory" %}{% endblock %}
+{% block content %}
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead><tr><th>{% trans "Masked Key" %}</th><th>{% trans "Customer" %}</th><th>{% trans "Product" %}</th><th>{% trans "Edition" %}</th><th>{% trans "Seats" %}</th><th>{% trans "Status" %}</th><th>{% trans "Expires" %}</th></tr></thead>
+      <tbody>
+        {% for lic in licenses %}
+        <tr>
+          <td><code>{{ lic.masked_key }}</code></td>
+          <td>{{ lic.customer.company_name_en }}</td>
+          <td>{{ lic.product.name_en }}</td>
+          <td>{{ lic.edition.name_en }}</td>
+          <td>{{ lic.max_installations }}</td>
+          <td><span class="badge {% if lic.effective_status == 'active' %}bg-success{% else %}bg-danger{% endif %}">{{ lic.effective_status }}</span></td>
+          <td>{% if lic.expires_at %}{{ lic.expires_at|date:"Y-m-d" }}{% else %}{% trans "Perpetual" %}{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">{% trans "No licenses issued yet." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
