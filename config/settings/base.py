@@ -56,6 +56,8 @@ LOCAL_APPS = [
     "apps.licensing",
     "apps.activations",
     "apps.devices",
+    "apps.billing",
+    "apps.notifications",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -200,6 +202,12 @@ CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = 300
 CELERY_TASK_SOFT_TIME_LIMIT = 240
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
+CELERY_BEAT_SCHEDULE = {
+    "daily-expiry-reminders": {
+        "task": "apps.notifications.tasks.dispatch_expiry_reminders",
+        "schedule": 86_400.0,
+    },
+}
 
 # ---------------------------------------------------------------------------
 # Django REST Framework
