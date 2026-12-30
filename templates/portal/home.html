@@ -1,0 +1,67 @@
+{% load i18n %}
+<!DOCTYPE html>
+<html lang="{{ CURRENT_LANG }}" dir="{{ TEXT_DIR }}" data-bs-theme="{{ user.preferred_theme|default:'light' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ BRANDING.APP_NAME }} — {% trans "Customer Portal" %}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap{% if TEXT_DIR == 'rtl' %}.rtl{% endif %}.min.css" rel="stylesheet">
+  <style>
+    :root { --sw-navy:#102A43; --sw-blue:#2563EB; --sw-orange:#F97316; --sw-bg:#F4F7FB; }
+    body { background: var(--sw-bg); }
+    .sw-topbar { background: var(--sw-navy); color:#fff; }
+  </style>
+</head>
+<body>
+  <nav class="navbar sw-topbar px-4 py-3 mb-4">
+    <span class="navbar-brand text-white fw-bold">{{ BRANDING.APP_NAME }}</span>
+    <span class="small">{{ customer.company_name_en }} ({{ customer.customer_code }})</span>
+  </nav>
+  <main class="container pb-5">
+    <div class="alert alert-info border-0 shadow-sm mb-4">
+      <strong>{% trans "Data Protection Guarantee:" %}</strong>
+      {% trans "Even after expiry or suspension, historical invoices, accounting records, exports, backups, and ZATCA Phase 2 submission always remain accessible." %}
+    </div>
+    <div class="row g-4">
+      <div class="col-lg-8">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white fw-semibold">{% trans "Your Licenses" %}</div>
+          <div class="table-responsive">
+            <table class="table table-hover mb-0">
+              <thead><tr><th>{% trans "Product" %}</th><th>{% trans "Edition" %}</th><th>{% trans "Key" %}</th><th>{% trans "Status" %}</th><th>{% trans "Expires" %}</th></tr></thead>
+              <tbody>
+                {% for lic in licenses %}
+                <tr>
+                  <td>{{ lic.product.name_en }}</td>
+                  <td>{{ lic.edition.name_en }}</td>
+                  <td><code>{{ lic.masked_key }}</code></td>
+                  <td><span class="badge {% if lic.effective_status == 'active' %}bg-success{% else %}bg-danger{% endif %}">{{ lic.effective_status }}</span></td>
+                  <td>{% if lic.expires_at %}{{ lic.expires_at|date:"Y-m-d" }}{% else %}{% trans "Perpetual" %}{% endif %}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-muted text-center py-3">{% trans "No licenses found." %}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white fw-semibold">{% trans "Support Tickets" %}</div>
+          <ul class="list-group list-group-flush">
+            {% for t in tickets %}
+              <li class="list-group-item d-flex justify-content-between">
+                <span>{{ t.ticket_number }} — {{ t.subject }}</span>
+                <span class="badge bg-secondary">{{ t.status }}</span>
+              </li>
+            {% empty %}
+              <li class="list-group-item text-muted">{% trans "No support tickets." %}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
