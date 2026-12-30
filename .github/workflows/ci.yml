@@ -1,0 +1,72 @@
+name: Sparkwings License Hub 2.0 CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-lint:
+    runs-on: ubuntu-24.04
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: licensehub_v2_test
+          POSTGRES_USER: lhv2
+          POSTGRES_PASSWORD: lhv2_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lhv2 -d licensehub_v2_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      TEST_DATABASE_URL: postgres://lhv2:lhv2_ci_password@127.0.0.1:5432/licensehub_v2_test
+      DJANGO_SETTINGS_MODULE: config.settings.test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements/dev.txt
+
+      - name: Secret leak check (no PEM private keys or .env files)
+        run: |
+          if git ls-files | grep -E '(^\.env$|\.pem$|\.key$|\.lic$|\.vflic$)'; then
+            echo "ERROR: Forbidden secret/key file tracked in git!"
+            exit 1
+          fi
+          if git grep -nE "-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----" -- ':!tests/' ':!apps/core/scrubber.py'; then
+            echo "ERROR: Private key material detected in tracked files!"
+            exit 1
+          fi
+
+      - name: Ruff lint
+        run: ruff check config apps tests
+
+      - name: Django system check & migration drift check
+        run: |
+          python manage.py check --settings=config.settings.test
+          python manage.py makemigrations --check --dry-run --settings=config.settings.test
+
+      - name: Run pytest against PostgreSQL 17
+        run: pytest -v
+
+  docker-build:
+    runs-on: ubuntu-24.04
+    needs: test-and-lint
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production Docker image
+        run: docker build -t sparkwings/licensehub-v2:ci .

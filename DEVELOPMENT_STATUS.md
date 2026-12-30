@@ -9,9 +9,15 @@
 ---
 
 ## Summary
-- **Completed:** Phases **1–9**
-- **Pending:** **Phase 10** (Final hardening, `import_legacy_v1` migration command, concurrency & security E2E tests, Nginx staging/cutover reverse proxy config, GitHub Actions CI/CD, deployment & cutover runbook)
-- **Tests Passed / Failed:** **37 passed / 0 failed** (`pytest`, Django 5.2.20, 0 warnings; Ruff `All checks passed!`)
+- **Completed:** **ALL 10 PHASES (1–10) COMPLETE**
+- **Pending:** Server-side staging deployment & cutover on Ubuntu 24.04 LTS (follow `deploy/DEPLOYMENT_RUNBOOK.md`)
+- **Tests Passed / Failed:** **40 passed / 0 failed** (`pytest`, Django 5.2.20, 0 warnings; `makemigrations --check --dry-run`: `No changes detected`; Ruff: `All checks passed!`)
+- **Required Before Live Cutover:**
+  1. Run the read-only export commands in `COMPATIBILITY_REPORT.md` §6 on the Ubuntu server to export existing `/opt/licensehub` data to JSONL.
+  2. Copy `.env.example` → `.env` on `/opt/licensehub-v2` with strong unique random secrets.
+  3. Mount existing production Ed25519 private key at `/opt/licensehub-v2/secrets/ed25519_private.pem` (`chmod 400`, never committed to Git).
+  4. Add the Ed25519 public key into TradeFlow ERP `apps/licensing/trusted_keys.json` and VanFlow ERP `core/keys.py`.
+  5. Test full staging stack (Docker Compose + PostgreSQL 17 + Redis + Celery Beat + Nginx `licensehub-v2.conf`) on port `8801` before switching live DNS/upstream from `8800` → `8801`.
 
 ---
 
@@ -27,5 +33,5 @@
 | **6** | `devices` (registry, signal sync, transfers, TradeFlow JSON import, recovery) | **Completed** | **31 passed / 0 failed** | `c4f6878` |
 | **7** | `billing` (payments, renewals, real MRR/ARR) & `notifications` (Celery Beat EN/AR) | **Completed** | **34 passed / 0 failed** | `e4ea505` |
 | **8** | `diagnostics` (`LIC-001`–`LIC-016`) & `portal` (isolated `/portal/` self-service) | **Completed** | **36 passed / 0 failed** | `42dabbe` |
-| **9** | `dashboard` (Bootstrap 5 Admin Portal, Chart.js, Light/Dark, EN LTR / AR RTL, Sparkwings branding) | **Completed** | **37 passed / 0 failed** | `apps/dashboard/`, `templates/dashboard/*`, `tests/test_dashboard.py` |
-| **10** | Hardening, `import_legacy_v1`, E2E concurrency/compat suite, Nginx config, CI/CD, cutover runbook | **Pending** | — | Final phase! |
+| **9** | `dashboard` (Bootstrap 5 Admin Portal, Chart.js, Light/Dark, EN LTR / AR RTL, Sparkwings branding) | **Completed** | **37 passed / 0 failed** | `4a397a2` |
+| **10** | Hardening, `import_legacy_v1`, `generate_signing_key`, secret scan, Nginx config, CI/CD, cutover runbook | **Completed** | **40 passed / 0 failed** | `deploy/`, `.github/workflows/ci.yml`, `apps/licensing/management/commands/`, `tests/test_phase10_security_and_migration.py` |
