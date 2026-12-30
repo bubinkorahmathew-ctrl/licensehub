@@ -1,0 +1,136 @@
+name: licensehub-v2
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: licensehub_v2_db
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-licensehub_v2}
+      POSTGRES_USER: ${POSTGRES_USER:-licensehub_v2_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    volumes:
+      - licensehub_v2_pgdata:/var/lib/postgresql/data
+    networks:
+      - licensehub_v2_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-licensehub_v2_user} -d $${POSTGRES_DB:-licensehub_v2}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  redis:
+    image: redis:7-alpine
+    container_name: licensehub_v2_redis
+    restart: unless-stopped
+    command:
+      - "redis-server"
+      - "--appendonly"
+      - "yes"
+      - "--requirepass"
+      - "${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env}"
+    volumes:
+      - licensehub_v2_redis:/data
+    networks:
+      - licensehub_v2_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: licensehub_v2_web
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-config.settings.prod}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+    ports:
+      - "${HUB_BIND_HOST:-127.0.0.1}:${HUB_PORT:-8801}:8801"
+    volumes:
+      - licensehub_v2_static:/app/staticfiles
+      - licensehub_v2_media:/app/media
+      - ./secrets:/run/secrets:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - licensehub_v2_net
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8801/health/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  celery-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: licensehub_v2_celery_worker
+    restart: unless-stopped
+    command: ["celery", "-A", "config", "worker", "--loglevel=info", "--concurrency=2"]
+    env_file:
+      - .env
+    environment:
+      DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-config.settings.prod}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+    volumes:
+      - licensehub_v2_media:/app/media
+      - ./secrets:/run/secrets:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - licensehub_v2_net
+
+  celery-beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: licensehub_v2_celery_beat
+    restart: unless-stopped
+    command: ["celery", "-A", "config", "beat", "--loglevel=info", "--scheduler", "django_celery_beat.schedulers:DatabaseScheduler"]
+    env_file:
+      - .env
+    environment:
+      DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-config.settings.prod}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - licensehub_v2_net
+
+volumes:
+  licensehub_v2_pgdata:
+    name: licensehub_v2_pgdata
+  licensehub_v2_redis:
+    name: licensehub_v2_redis
+  licensehub_v2_static:
+    name: licensehub_v2_static
+  licensehub_v2_media:
+    name: licensehub_v2_media
+
+networks:
+  licensehub_v2_net:
+    name: licensehub_v2_net
+    driver: bridge

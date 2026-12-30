@@ -1,0 +1,23 @@
+"""Root URL configuration for Sparkwings License Hub 2.0."""
+
+from django.conf import settings
+from django.contrib import admin
+from django.urls import include, path
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+
+from apps.accounts.admin import restrict_admin_site
+
+restrict_admin_site(admin.site)
+
+admin.site.site_header = f"{settings.BRANDING['APP_NAME']} — Technical Administration"
+admin.site.site_title = settings.BRANDING["APP_NAME"]
+admin.site.index_title = "Restricted Superuser Console"
+
+urlpatterns = [
+    path("health/", include("apps.core.urls")),
+    path("i18n/", include("django.conf.urls.i18n")),
+    path("api/v2/accounts/", include("apps.accounts.urls")),
+    path("api/v2/schema/", SpectacularAPIView.as_view(), name="api-v2-schema"),
+    path("api/v2/docs/", SpectacularSwaggerView.as_view(url_name="api-v2-schema"), name="api-v2-docs"),
+    path("admin/", admin.site.urls),
+]
