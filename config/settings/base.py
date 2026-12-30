@@ -54,6 +54,7 @@ LOCAL_APPS = [
     "apps.products",
     "apps.customers",
     "apps.licensing",
+    "apps.activations",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
