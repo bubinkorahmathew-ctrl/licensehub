@@ -1,12 +1,68 @@
 {% extends "dashboard/base.html" %}
 {% load i18n %}
 {% block title %}{% trans "Licenses" %}{% endblock %}
-{% block page_heading %}{% trans "License Inventory" %}{% endblock %}
+{% block page_heading %}{% trans "License Inventory & Activation" %}{% endblock %}
 {% block content %}
+
+{% if one_time_key %}
+<div class="alert alert-warning border-warning shadow-sm mb-4" role="alert">
+  <div class="d-flex justify-content-between align-items-start gap-3">
+    <div class="flex-grow-1">
+      <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>{% trans "Copy this activation key now — it will NOT be shown again!" %}</div>
+      <div class="small text-muted mb-2">{{ one_time_label }}</div>
+      <div class="input-group">
+        <input id="oneTimeKeyInput" type="text" class="form-control font-monospace fw-bold bg-white" value="{{ one_time_key }}" readonly>
+        <button class="btn btn-dark" type="button" onclick="navigator.clipboard.writeText(document.getElementById('oneTimeKeyInput').value); this.textContent='Copied!';">
+          <i class="bi bi-clipboard me-1"></i>{% trans "Copy Key" %}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if not has_signing_key %}
+<div class="alert alert-info border-0 shadow-sm mb-3 small">
+  <i class="bi bi-info-circle-fill me-1"></i>
+  <strong>{% trans "Offline Signing Key Not Configured:" %}</strong>
+  {% trans "Generate an active Ed25519 signing key with" %}
+  <code>manage.py generate_signing_key --kid sw-ed25519-local-01 --output ./secrets/ed25519_private.pem --activate</code>
+  {% trans "before activating or issuing *.lic files." %}
+</div>
+{% endif %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div class="btn-group btn-group-sm">
+    <a href="{% url 'dashboard:licenses' %}" class="btn {% if not status_filter %}btn-dark{% else %}btn-outline-secondary{% endif %}">{% trans "All" %}</a>
+    <a href="?status=active" class="btn {% if status_filter == 'active' %}btn-success{% else %}btn-outline-secondary{% endif %}">{% trans "Active" %}</a>
+    <a href="?status=suspended" class="btn {% if status_filter == 'suspended' %}btn-danger{% else %}btn-outline-secondary{% endif %}">{% trans "Suspended" %}</a>
+    <a href="?status=expired" class="btn {% if status_filter == 'expired' %}btn-warning{% else %}btn-outline-secondary{% endif %}">{% trans "Expired" %}</a>
+  </div>
+  <div class="d-flex gap-2">
+    <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" data-bs-toggle="modal" data-bs-target="#offlineModal">
+      <i class="bi bi-file-earmark-lock2 me-1"></i>{% trans "Offline Activate (*.lic)" %}
+    </button>
+    <button type="button" class="btn btn-sm btn-primary fw-semibold" data-bs-toggle="modal" data-bs-target="#issueLicenseModal">
+      <i class="bi bi-plus-lg me-1"></i>{% trans "Issue License" %}
+    </button>
+  </div>
+</div>
+
 <div class="card border-0 shadow-sm">
   <div class="table-responsive">
-    <table class="table table-hover mb-0">
-      <thead><tr><th>{% trans "Masked Key" %}</th><th>{% trans "Customer" %}</th><th>{% trans "Product" %}</th><th>{% trans "Edition" %}</th><th>{% trans "Seats" %}</th><th>{% trans "Status" %}</th><th>{% trans "Expires" %}</th></tr></thead>
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>{% trans "Masked Key" %}</th>
+          <th>{% trans "Customer" %}</th>
+          <th>{% trans "Product" %}</th>
+          <th>{% trans "Edition" %}</th>
+          <th>{% trans "Seats" %}</th>
+          <th>{% trans "Status" %}</th>
+          <th>{% trans "Expires" %}</th>
+          <th class="text-end">{% trans "Actions" %}</th>
+        </tr>
+      </thead>
       <tbody>
         {% for lic in licenses %}
         <tr>
@@ -15,14 +71,162 @@
           <td>{{ lic.product.name_en }}</td>
           <td>{{ lic.edition.name_en }}</td>
           <td>{{ lic.max_installations }}</td>
-          <td><span class="badge {% if lic.effective_status == 'active' %}bg-success{% else %}bg-danger{% endif %}">{{ lic.effective_status }}</span></td>
+          <td><span class="badge {% if lic.effective_status == 'active' %}bg-success{% elif lic.effective_status == 'suspended' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ lic.effective_status }}</span></td>
           <td>{% if lic.expires_at %}{{ lic.expires_at|date:"Y-m-d" }}{% else %}{% trans "Perpetual" %}{% endif %}</td>
+          <td class="text-end">
+            <div class="btn-group btn-group-sm">
+              {% if lic.status == 'active' %}
+              <form method="post" action="{% url 'dashboard:license-action' lic.id 'suspend' %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger btn-sm" title="{% trans 'Suspend' %}"><i class="bi bi-pause-circle"></i></button>
+              </form>
+              {% else %}
+              <form method="post" action="{% url 'dashboard:license-action' lic.id 'reactivate' %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-success btn-sm" title="{% trans 'Reactivate' %}"><i class="bi bi-play-circle"></i></button>
+              </form>
+              {% endif %}
+              <form method="post" action="{% url 'dashboard:license-action' lic.id 'rotate' %}" class="d-inline" onsubmit="return confirm('Rotate this activation key? The old key stops working immediately.');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-secondary btn-sm" title="{% trans 'Rotate Key' %}"><i class="bi bi-arrow-repeat"></i></button>
+              </form>
+            </div>
+          </td>
         </tr>
         {% empty %}
-        <tr><td colspan="7" class="text-center text-muted py-4">{% trans "No licenses issued yet." %}</td></tr>
+        <tr><td colspan="8" class="text-center text-muted py-4">{% trans "No licenses issued yet. Click Issue License to generate your first key." %}</td></tr>
         {% endfor %}
       </tbody>
     </table>
+  </div>
+</div>
+
+<!-- Issue License Modal -->
+<div class="modal fade" id="issueLicenseModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <form method="post" action="{% url 'dashboard:licenses' %}" class="modal-content">
+      {% csrf_token %}
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold">{% trans "Issue New License" %}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        {% if not customers %}
+          <div class="alert alert-warning small">
+            {% trans "No customers exist yet." %}
+            <a href="{% url 'dashboard:customers' %}">{% trans "Create a customer first" %}</a>.
+          </div>
+        {% endif %}
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label fw-semibold">{% trans "Customer" %} *</label>
+            <select name="customer" class="form-select" required>
+              <option value="">{% trans "Select customer..." %}</option>
+              {% for c in customers %}
+                <option value="{{ c.id }}">{{ c.customer_code }} — {{ c.company_name_en }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">{% trans "Product" %} *</label>
+            <select name="product" class="form-select" required>
+              {% for p in products %}
+                <option value="{{ p.slug }}">{{ p.name_en }} ({{ p.key_prefix }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">{% trans "Edition" %} *</label>
+            <select name="edition" class="form-select" required>
+              {% for e in editions %}
+                <option value="{{ e.slug }}" {% if e.slug == 'professional' %}selected{% endif %}>{{ e.name_en }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">{% trans "Duration (Days)" %}</label>
+            <input type="number" name="duration_days" value="365" min="1" max="36500" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">{% trans "Max Installations" %}</label>
+            <input type="number" name="max_installations" value="1" min="1" max="10000" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">{% trans "Offline Lease (Days)" %}</label>
+            <input type="number" name="offline_lease_days" value="7" min="1" max="365" class="form-control">
+          </div>
+          <div class="col-12">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="is_perpetual" id="perpetualCheck">
+              <label class="form-check-label" for="perpetualCheck">{% trans "Perpetual license (never expires)" %}</label>
+            </div>
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-semibold">{% trans "Notes" %}</label>
+            <textarea name="notes" rows="2" class="form-control"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+        <button type="submit" class="btn btn-primary fw-semibold" {% if not customers %}disabled{% endif %}>{% trans "Generate Activation Key" %}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Offline Activation Modal -->
+<div class="modal fade" id="offlineModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <form method="post" action="{% url 'dashboard:license-offline' %}" enctype="multipart/form-data" class="modal-content">
+      {% csrf_token %}
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold">{% trans "Offline Activation — Generate *.lic / *.vflic" %}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label fw-semibold">{% trans "License" %} *</label>
+            <select name="license" class="form-select" required>
+              <option value="">{% trans "Select license..." %}</option>
+              {% for lic in licenses %}
+                <option value="{{ lic.id }}">{{ lic.masked_key }} — {{ lic.customer.company_name_en }} ({{ lic.product.name_en }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">{% trans "Lease Duration" %}</label>
+            <select name="lease_mode" class="form-select">
+              <option value="7" selected>{% trans "7 days (default)" %}</option>
+              <option value="15">{% trans "15 days" %}</option>
+              <option value="30">{% trans "30 days" %}</option>
+              <option value="90">{% trans "90 days" %}</option>
+              <option value="contract">{% trans "Until contract expiry" %}</option>
+              <option value="custom">{% trans "Custom days" %}</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">{% trans "Custom Lease Days (optional)" %}</label>
+            <input type="number" name="custom_lease_days" min="1" max="3650" class="form-control" placeholder="e.g. 45">
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-semibold">{% trans "Upload Request JSON File" %}</label>
+            <input type="file" name="file" accept=".json,application/json" class="form-control">
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-semibold">{% trans "Or Paste Request JSON" %}</label>
+            <textarea name="request_json" rows="4" class="form-control font-monospace small" placeholder='{"product":"tradeflow","device":"<64 hex>","nonce":"<64 hex>","ts":1798620000}'></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+        <button type="submit" class="btn btn-primary fw-semibold" {% if not has_signing_key or not licenses %}disabled{% endif %}>
+          <i class="bi bi-download me-1"></i>{% trans "Sign & Download License File" %}
+        </button>
+      </div>
+    </form>
   </div>
 </div>
 {% endblock %}

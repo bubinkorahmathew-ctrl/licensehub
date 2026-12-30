@@ -3,6 +3,16 @@
 {% block title %}{% trans "Customers" %}{% endblock %}
 {% block page_heading %}{% trans "Customers Directory" %}{% endblock %}
 {% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <form method="get" class="d-flex gap-2">
+    <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="{% trans 'Search name or email...' %}">
+    <button type="submit" class="btn btn-sm btn-outline-secondary">{% trans "Search" %}</button>
+  </form>
+  <button type="button" class="btn btn-sm btn-primary fw-semibold" data-bs-toggle="modal" data-bs-target="#addCustomerModal">
+    <i class="bi bi-plus-lg me-1"></i>{% trans "Add Customer" %}
+  </button>
+</div>
+
 <div class="card border-0 shadow-sm">
   <div class="table-responsive">
     <table class="table table-hover mb-0">
@@ -18,10 +28,67 @@
           <td>{{ c.country }}</td>
         </tr>
         {% empty %}
-        <tr><td colspan="6" class="text-center text-muted py-4">{% trans "No customers found." %}</td></tr>
+        <tr><td colspan="6" class="text-center text-muted py-4">{% trans "No customers found. Click Add Customer to create one." %}</td></tr>
         {% endfor %}
       </tbody>
     </table>
+  </div>
+</div>
+
+<!-- Add Customer Modal -->
+<div class="modal fade" id="addCustomerModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <form method="post" class="modal-content">
+      {% csrf_token %}
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold">{% trans "Add New Customer" %}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">{% trans "Company Name (EN)" %} *</label>
+            <input type="text" name="company_name_en" class="form-control" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">{% trans "Company Name (AR)" %}</label>
+            <input type="text" name="company_name_ar" class="form-control" dir="rtl">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">{% trans "Email" %} *</label>
+            <input type="email" name="email" class="form-control" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">{% trans "Contact Name" %}</label>
+            <input type="text" name="contact_name" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">{% trans "Phone" %}</label>
+            <input type="text" name="phone" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">{% trans "WhatsApp" %}</label>
+            <input type="text" name="whatsapp" class="form-control">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">{% trans "Country (ISO)" %}</label>
+            <input type="text" name="country" value="SA" maxlength="2" class="form-control text-uppercase">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">{% trans "VAT Number" %}</label>
+            <input type="text" name="vat_number" class="form-control">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">{% trans "CR Number" %}</label>
+            <input type="text" name="cr_number" class="form-control">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+        <button type="submit" class="btn btn-primary fw-semibold">{% trans "Create Customer" %}</button>
+      </div>
+    </form>
   </div>
 </div>
 {% endblock %}

@@ -60,3 +60,78 @@ def test_dashboard_requires_staff_and_renders_real_metrics_and_rtl(client):
     ar_html = client.get("/dashboard/").content.decode("utf-8")
     assert 'dir="rtl"' in ar_html
     assert "bootstrap.rtl.min.css" in ar_html
+
+
+def test_dashboard_ui_create_customer_issue_license_and_offline_download(client, tmp_path):
+    import json
+    import secrets
+    import time
+
+    from django.core.management import call_command
+
+    key_file = tmp_path / "dash_ed25519.pem"
+    call_command("generate_signing_key", kid="sw-ed25519-dash-01", output=str(key_file), activate=True)
+
+    admin = User.objects.create_user(
+        email="uiadmin@sparkwings.co.in", full_name="UI Admin", role=Role.LICENSE_ADMIN
+    )
+    client.force_login(admin)
+
+    # Create customer via dashboard UI form
+    cust_resp = client.post(
+        "/dashboard/customers/",
+        {
+            "company_name_en": "UI Demo Corp",
+            "company_name_ar": "شركة ديمو",
+            "email": "uidemo@test.local",
+            "country": "SA",
+        },
+        follow=True,
+    )
+    assert cust_resp.status_code == 200
+    cust = Customer.objects.get(email="uidemo@test.local")
+
+    # Issue license via dashboard UI form -> plaintext shown ONCE with no-store
+    issue_resp = client.post(
+        "/dashboard/licenses/",
+        {
+            "customer": str(cust.id),
+            "product": "tradeflow",
+            "edition": "professional",
+            "duration_days": "365",
+            "max_installations": "2",
+            "offline_lease_days": "7",
+        },
+    )
+    assert issue_resp.status_code == 200
+    assert "no-store" in issue_resp["Cache-Control"]
+    html = issue_resp.content.decode("utf-8")
+    assert "SW-TF-" in html
+    assert "oneTimeKeyInput" in html
+
+    # Refreshing page does NOT show plaintext key again
+    refresh_html = client.get("/dashboard/licenses/").content.decode("utf-8")
+    assert "oneTimeKeyInput" not in refresh_html
+
+    # Offline activation via pasted JSON downloads signed *.lic
+    from apps.licensing.models import License
+
+    lic = License.objects.get(customer=cust)
+    off_resp = client.post(
+        "/dashboard/licenses/offline/",
+        {
+            "license": str(lic.id),
+            "lease_mode": "7",
+            "request_json": json.dumps(
+                {
+                    "product": "tradeflow",
+                    "device": "c" * 64,
+                    "nonce": secrets.token_hex(32),
+                    "ts": int(time.time()),
+                }
+            ),
+        },
+    )
+    assert off_resp.status_code == 200
+    assert ".lic" in off_resp["Content-Disposition"]
+    assert "kid" in json.loads(off_resp.content)
