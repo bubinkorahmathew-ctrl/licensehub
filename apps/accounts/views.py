@@ -60,6 +60,12 @@ class MFASetupView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        # Otherwise a stolen password would be enough to replace the authenticator.
+        if request.user.mfa_enabled and not has_verified_mfa_session(request):
+            return Response(
+                {"code": "mfa_required", "detail": "Verify your current authenticator first."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         serializer = MFASetupRequestSerializer(data=request.data or {})
         serializer.is_valid(raise_exception=True)
         payload = services.initiate_mfa_setup(request.user, label=serializer.validated_data["label"])

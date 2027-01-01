@@ -50,6 +50,11 @@ def test_portal_strict_customer_isolation_and_self_service(client, tmp_path):
     )
     staff = User.objects.create_user(email="staff@test.local", full_name="Staff", role=Role.SALES_EXECUTIVE)
 
+    # Signed-out visitors reach a login page that exists
+    signed_out = client.get("/portal/", follow=True)
+    assert signed_out.status_code == 200
+    assert signed_out.redirect_chain[0][0].startswith("/dashboard/login/")
+
     # Staff without customer role blocked from /portal/
     client.force_login(staff)
     assert client.get("/portal/").status_code == 403

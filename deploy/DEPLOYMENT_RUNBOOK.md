@@ -72,3 +72,10 @@ systemctl daemon-reload && systemctl enable --now licensehub-deploy.timer
 - **Pause / resume:** `systemctl stop licensehub-deploy.timer` / `systemctl start licensehub-deploy.timer`
 - **Retry a failed deployment:** `rm /var/lib/licensehub-deploy/failed` (a failed commit is not retried by itself)
 - Database backups made before each deployment are in `/var/backups/licensehub-v2`.
+
+## 7. Two-Step Sign-In
+Admin roles set up an authenticator app at their first sign-in, and enter a code at every later one.
+If someone loses both their phone and their recovery codes, remove the old authenticator with:
+```bash
+cd /opt/licensehub-v2 && docker compose exec web python manage.py reset_mfa user@example.com
+```

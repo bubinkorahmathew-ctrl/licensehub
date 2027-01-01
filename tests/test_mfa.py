@@ -3,6 +3,7 @@
 import time
 
 import pytest
+from django.core.management import call_command
 
 from apps.accounts import services, totp
 from apps.accounts.models import MFADevice, Role, User
@@ -78,3 +79,101 @@ def test_admin_mfa_enforcement_blocks_unverified_session(client):
 
     allowed = client.get("/api/v2/accounts/audit-logs/")
     assert allowed.status_code == 200
+
+
+PASSWORD = "StrongPassword!1234"
+
+
+def _admin(email="pages@sparkwings.co.in"):
+    return User.objects.create_user(
+        email=email, full_name="Pages Admin", role=Role.SUPER_ADMIN, password=PASSWORD,
+        is_staff=True, is_superuser=True,
+    )
+
+
+def _code(secret, offset=0):
+    return totp.totp_code_for_step(secret, int(time.time() // totp.TOTP_PERIOD) + offset)
+
+
+def _enroll(user):
+    secret = services.initiate_mfa_setup(user)["secret"]
+    return secret, services.confirm_mfa_setup(user, _code(secret))
+
+
+def _sign_in(client, user):
+    return client.post("/dashboard/login/", {"email": user.email, "password": PASSWORD}, follow=True)
+
+
+def test_first_sign_in_sets_up_two_step_before_any_page_opens(client):
+    user = _admin()
+    page = _sign_in(client, user)
+    assert page.redirect_chain[-1][0].startswith("/dashboard/two-step/")
+    assert "no-store" in page["Cache-Control"]
+    secret = page.context["setup"]["secret"]
+    for url in ("/dashboard/", "/dashboard/licenses/", "/admin/"):
+        assert client.get(url).url.startswith("/dashboard/two-step/?next=")
+    assert client.post("/dashboard/customers/", {"company_name_en": "X"}).url == "/dashboard/two-step/"
+
+    # A reload or a wrong code keeps the QR code that was already scanned
+    assert client.get("/dashboard/two-step/").context["setup"]["secret"] == secret
+    wrong = client.post("/dashboard/two-step/", {"code": "abc"})
+    assert wrong.context["error"]
+    assert wrong.context["setup"]["secret"] == secret
+
+    done = client.post("/dashboard/two-step/", {"code": _code(secret), "next": "/dashboard/licenses/"})
+    body = done.content.decode()
+    assert all(code in body for code in done.context["recovery_codes"])
+    assert 'href="/dashboard/licenses/"' in body
+    assert client.get("/dashboard/").status_code == 200
+    assert client.get("/admin/").status_code == 200
+
+
+def test_later_sign_in_asks_for_a_code(client):
+    user = _admin()
+    secret, recovery_codes = _enroll(user)
+    page = _sign_in(client, user)
+    assert "setup" not in page.context
+    assert secret not in page.content.decode()
+    assert client.post("/dashboard/two-step/", {"code": "000-bad"}).context["error"]
+    assert client.get("/dashboard/").status_code == 302
+
+    # Arabic-Indic digits work, and the redirect never leaves this site
+    arabic = _code(secret, 1).translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
+    ok = client.post("/dashboard/two-step/", {"code": arabic, "next": "https://evil.example/"})
+    assert ok.url == "/dashboard/"
+    assert client.get("/dashboard/").status_code == 200
+
+    client.get("/dashboard/logout/")
+    _sign_in(client, user)
+    assert client.get("/dashboard/").status_code == 302
+    assert client.post("/dashboard/two-step/", {"code": recovery_codes[0]}).status_code == 302
+    assert client.get("/dashboard/").status_code == 200
+
+
+def test_password_alone_cannot_replace_the_authenticator(client):
+    user = _admin()
+    _enroll(user)
+    client.force_login(user)
+    before = MFADevice.objects.get(user=user).secret_encrypted
+    assert client.post("/api/v2/accounts/mfa/setup/", {"label": "Thief"}).status_code == 403
+    client.get("/dashboard/two-step/")
+    device = MFADevice.objects.get(user=user)
+    assert device.is_confirmed
+    assert device.secret_encrypted == before
+
+
+def test_repeated_wrong_codes_lock_even_a_correct_one():
+    user = _admin()
+    secret, recovery_codes = _enroll(user)
+    for _ in range(services.MFA_MAX_FAILURES):
+        assert services.verify_mfa_challenge(user, "wrong") is False
+    assert services.verify_mfa_challenge(user, _code(secret, 1)) is False
+    assert services.verify_mfa_challenge(user, recovery_codes[0]) is False
+
+
+def test_reset_mfa_command_lets_a_locked_out_user_set_it_up_again(client):
+    user = _admin()
+    _enroll(user)
+    call_command("reset_mfa", user.email)
+    assert not MFADevice.objects.filter(user=user).exists()
+    assert _sign_in(client, user).context["setup"]["secret"]

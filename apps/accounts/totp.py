@@ -9,6 +9,7 @@ import io
 import secrets
 import struct
 import time
+import unicodedata
 from urllib.parse import quote
 
 import qrcode
@@ -79,6 +80,8 @@ def verify_totp_code(
     normalized = str(code or "").strip().replace(" ", "")
     if len(normalized) != TOTP_DIGITS or not normalized.isdigit():
         return None
+    # Arabic keyboards may type Arabic-Indic digits.
+    normalized = "".join(str(unicodedata.digit(char)) for char in normalized)
     current_step = int((now_ts if now_ts is not None else time.time()) // TOTP_PERIOD)
     for offset in range(-window, window + 1):
         step = current_step + offset

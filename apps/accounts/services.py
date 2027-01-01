@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
@@ -9,6 +10,9 @@ from apps.core.middleware import get_client_ip, get_correlation_id, get_user_age
 
 from . import totp
 from .models import AuditLog, MFADevice, User
+
+MFA_MAX_FAILURES = 10
+MFA_LOCKOUT_SECONDS = 15 * 60
 
 
 def record_audit_event(
@@ -91,9 +95,25 @@ def initiate_mfa_setup(user: User, label: str = "Authenticator App") -> dict:
 
 
 @transaction.atomic
+def pending_mfa_setup(user: User) -> dict:
+    """Returns the unfinished enrollment, so reloading the page keeps a QR code already scanned."""
+    device = MFADevice.objects.filter(user=user, is_confirmed=False).first()
+    if not device:
+        return initiate_mfa_setup(user)
+    secret = totp.decrypt_secret(device.secret_encrypted)
+    uri = totp.provisioning_uri(secret, user.email)
+    return {
+        "device_id": str(device.id),
+        "secret": secret,
+        "provisioning_uri": uri,
+        "qr_svg": totp.render_qr_svg(uri),
+    }
+
+
+@transaction.atomic
 def confirm_mfa_setup(user: User, code: str) -> list[str] | None:
     """Confirms enrollment using a valid TOTP code and returns single-use recovery codes ONCE."""
-    device = MFADevice.objects.select_for_update().filter(user=user).first()
+    device = MFADevice.objects.select_for_update().filter(user=user, is_confirmed=False).first()
     if not device:
         return None
     secret = totp.decrypt_secret(device.secret_encrypted)
@@ -132,6 +152,9 @@ def verify_mfa_challenge(user: User, code: str) -> bool:
     device = MFADevice.objects.select_for_update().filter(user=user, is_confirmed=True).first()
     if not device:
         return False
+    failures_key = f"mfa-failures:{user.pk}"
+    if cache.get(failures_key, 0) >= MFA_MAX_FAILURES:
+        return False
 
     secret = totp.decrypt_secret(device.secret_encrypted)
     matched_step = totp.verify_totp_code(secret, code, last_verified_step=device.last_verified_step)
@@ -168,6 +191,8 @@ def verify_mfa_challenge(user: User, code: str) -> bool:
         )
         return True
 
+    cache.add(failures_key, 0, MFA_LOCKOUT_SECONDS)
+    cache.incr(failures_key)
     record_audit_event(
         action="accounts.mfa_failed",
         actor=user,

@@ -3,11 +3,21 @@
 import pytest
 
 from apps.accounts.models import Role, User
+from apps.accounts.permissions import SESSION_MFA_VERIFIED_KEY
 from apps.customers.models import Customer
 from apps.licensing.services import issue_license
 from apps.products.models import Edition, Product
 
 pytestmark = pytest.mark.django_db
+
+
+def _login_with_mfa(client, user):
+    user.mfa_enabled = True
+    user.save(update_fields=["mfa_enabled"])
+    client.force_login(user)
+    session = client.session
+    session[SESSION_MFA_VERIFIED_KEY] = str(user.id)
+    session.save()
 
 
 def test_dashboard_requires_staff_and_renders_real_metrics_and_rtl(client):
@@ -38,7 +48,7 @@ def test_dashboard_requires_staff_and_renders_real_metrics_and_rtl(client):
     assert client.get("/dashboard/").status_code == 403
 
     # Staff renders all 6 dashboard views cleanly with ZERO plaintext key leakage
-    client.force_login(admin)
+    _login_with_mfa(client, admin)
     for url in (
         "/dashboard/",
         "/dashboard/licenses/",
@@ -75,7 +85,7 @@ def test_dashboard_ui_create_customer_issue_license_and_offline_download(client,
     admin = User.objects.create_user(
         email="uiadmin@sparkwings.co.in", full_name="UI Admin", role=Role.LICENSE_ADMIN
     )
-    client.force_login(admin)
+    _login_with_mfa(client, admin)
 
     # Create customer via dashboard UI form
     cust_resp = client.post(

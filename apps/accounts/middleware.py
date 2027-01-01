@@ -1,7 +1,11 @@
 """Admin MFA session enforcement middleware."""
 
+from urllib.parse import urlencode
+
 from django.conf import settings
 from django.http import JsonResponse
+from django.shortcuts import redirect
+from django.urls import reverse
 
 from .models import ADMIN_MFA_ROLES
 from .permissions import has_verified_mfa_session
@@ -18,6 +22,9 @@ EXEMPT_PREFIXES = (
     "/admin/login/",
     "/admin/logout/",
     "/admin/jsi18n/",
+    "/dashboard/login/",
+    "/dashboard/logout/",
+    "/dashboard/two-step/",
 )
 
 
@@ -42,9 +49,18 @@ class AdminMFAEnforcementMiddleware:
         if any(path.startswith(prefix) for prefix in EXEMPT_PREFIXES):
             return self.get_response(request)
 
-        # Enforce on all /api/v2/ and /admin/ paths when MFA is enabled on the account
+        # Pages: send the user to enter a code, or to set up an authenticator first.
+        if path.startswith(("/dashboard/", "/admin/")) and not (
+            user.mfa_enabled and has_verified_mfa_session(request)
+        ):
+            url = reverse("dashboard:two-step")
+            if request.method == "GET":
+                url += "?" + urlencode({"next": request.get_full_path()})
+            return redirect(url)
+
+        # Enforce on all /api/v2/ paths when MFA is enabled on the account
         if (
-            path.startswith(("/api/v2/", "/admin/"))
+            path.startswith("/api/v2/")
             and user.mfa_enabled
             and not has_verified_mfa_session(request)
         ):

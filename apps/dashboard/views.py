@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 from datetime import timedelta
 
@@ -13,10 +14,19 @@ from django.db.models.functions import TruncMonth
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext as _
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from apps.accounts.models import AuditLog, Role
-from apps.accounts.services import record_audit_event
+from apps.accounts.permissions import has_verified_mfa_session, mark_mfa_session_verified
+from apps.accounts.services import (
+    confirm_mfa_setup,
+    pending_mfa_setup,
+    record_audit_event,
+    verify_mfa_challenge,
+)
 from apps.activations.models import Activation
 from apps.activations.services import ActivationError, process_offline_request
 from apps.billing.models import Payment, Renewal, RenewalStatus
@@ -57,6 +67,44 @@ def login_view(request):
         error = "Invalid email address or password."
 
     return render(request, "dashboard/login.html", {"error": error})
+
+
+@never_cache
+@login_required(login_url="/dashboard/login/")
+def two_step_view(request):
+    """Asks for an authenticator code, or sets the authenticator up at the first sign-in."""
+    user = request.user
+    next_url = request.POST.get("next") or request.GET.get("next") or ""
+    if not url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        next_url = "/dashboard/"
+    if not user.requires_mfa or (user.mfa_enabled and has_verified_mfa_session(request)):
+        return redirect(next_url)
+
+    context = {"next_url": next_url}
+    if request.method == "POST":
+        code = request.POST.get("code", "")[:20]
+        if user.mfa_enabled:
+            if verify_mfa_challenge(user, code):
+                mark_mfa_session_verified(request, user)
+                return redirect(next_url)
+            context["error"] = _("That code did not work. After 10 wrong codes, wait 15 minutes.")
+        else:
+            recovery_codes = confirm_mfa_setup(user, code)
+            if recovery_codes:
+                mark_mfa_session_verified(request, user)
+                context["recovery_codes"] = recovery_codes
+                return render(request, "dashboard/two_step.html", context)
+            context["error"] = _("That code did not work. Check the time on your phone and try again.")
+
+    if not user.mfa_enabled:
+        setup = pending_mfa_setup(user)
+        context["setup"] = {
+            "secret": setup["secret"],
+            "qr_base64": base64.b64encode(setup["qr_svg"].encode()).decode(),
+        }
+    return render(request, "dashboard/two_step.html", context)
 
 
 def logout_view(request):
