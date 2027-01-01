@@ -71,6 +71,8 @@ class PortalLicenseViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [_IsScopedCustomer]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return License.objects.none()
         return License.objects.select_related("customer", "product", "edition", "plan").filter(
             customer_id=self.request.user.customer_scope_id, is_archived=False
         )
@@ -100,6 +102,8 @@ class PortalDeviceViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [_IsScopedCustomer]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Device.objects.none()
         return Device.objects.select_related("customer", "product", "license").filter(
             customer_id=self.request.user.customer_scope_id
         )
@@ -153,6 +157,8 @@ class PortalTransferViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return DeviceTransfer.objects.none()
         return DeviceTransfer.objects.select_related("license__customer", "old_device").filter(
             license__customer_id=self.request.user.customer_scope_id
         )
@@ -180,6 +186,8 @@ class PortalRenewalViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Renewal.objects.none()
         return Renewal.objects.select_related("license__customer", "plan").filter(
             license__customer_id=self.request.user.customer_scope_id
         )
@@ -215,6 +223,8 @@ class PortalTicketViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return SupportTicket.objects.none()
         return SupportTicket.objects.filter(customer_id=self.request.user.customer_scope_id)
 
     def perform_create(self, serializer):
@@ -239,6 +249,8 @@ class PortalNotificationListView(viewsets.ReadOnlyModelViewSet):
     permission_classes = [_IsScopedCustomer]
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return NotificationLog.objects.none()
         return NotificationLog.objects.filter(
             customer_id=self.request.user.customer_scope_id,
             channel="in_app",
