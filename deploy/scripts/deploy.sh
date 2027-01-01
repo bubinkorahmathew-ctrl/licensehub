@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # Deploys one commit of origin/main to /opt/licensehub-v2, and rolls back if it is not healthy.
-# Installed as /usr/local/sbin/licensehub-deploy and run by GitHub Actions over SSH with a key that
-# authorized_keys restricts to this command. The commit is the only input it accepts.
+# Installed as /usr/local/sbin/licensehub-deploy; auto_deploy.sh runs it. Usage: licensehub-deploy <sha>
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-/opt/licensehub-v2}"
 export BACKUP_DIR="${BACKUP_DIR:-/var/backups/licensehub-v2}"
 SERVICES=(web celery-worker celery-beat)
-COMMIT="${SSH_ORIGINAL_COMMAND:-${1:-}}"
+COMMIT="${1:-}"
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
 

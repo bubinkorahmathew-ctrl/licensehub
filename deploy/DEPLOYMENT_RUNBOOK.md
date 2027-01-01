@@ -57,3 +57,18 @@ docker compose exec web python manage.py import_legacy_v1 --input /run/secrets/v
 
 ## 5. Instant Rollback
 Point Nginx upstream back to `127.0.0.1:8800` and reload Nginx (`systemctl reload nginx`). Zero data on `/opt/licensehub` was altered.
+
+## 6. Automatic Deployment
+`licensehub-deploy.timer` checks `main` every 2 minutes and deploys a new commit once its CI run has
+passed. The server pulls; GitHub holds no credentials for it. Install or update it on the server with:
+```bash
+cd /opt/licensehub-v2/deploy
+install -m 755 scripts/deploy.sh /usr/local/sbin/licensehub-deploy
+install -m 755 scripts/auto_deploy.sh /usr/local/sbin/licensehub-auto-deploy
+install -m 644 systemd/licensehub-deploy.* /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now licensehub-deploy.timer
+```
+- **Logs:** `journalctl -u licensehub-deploy`
+- **Pause / resume:** `systemctl stop licensehub-deploy.timer` / `systemctl start licensehub-deploy.timer`
+- **Retry a failed deployment:** `rm /var/lib/licensehub-deploy/failed` (a failed commit is not retried by itself)
+- Database backups made before each deployment are in `/var/backups/licensehub-v2`.
