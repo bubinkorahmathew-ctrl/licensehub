@@ -7,8 +7,10 @@ from django.views.generic import RedirectView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from apps.accounts.admin import restrict_admin_site
+from apps.accounts.backends import LimitedAdminAuthenticationForm
 
 restrict_admin_site(admin.site)
+admin.site.login_form = LimitedAdminAuthenticationForm
 
 admin.site.site_header = f"{settings.BRANDING['APP_NAME']} — Technical Administration"
 admin.site.site_title = settings.BRANDING["APP_NAME"]

@@ -19,6 +19,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
+from apps.accounts.backends import is_login_locked, login_locked_message
 from apps.accounts.models import AuditLog, Role
 from apps.accounts.permissions import has_verified_mfa_session, mark_mfa_session_verified
 from apps.accounts.services import (
@@ -64,6 +65,8 @@ def login_view(request):
             if user.role == Role.CUSTOMER:
                 return redirect("portal:home")
             return redirect("dashboard:overview")
+        if is_login_locked(email):
+            return render(request, "dashboard/login.html", {"error": login_locked_message()}, status=429)
         error = "Invalid email address or password."
 
     return render(request, "dashboard/login.html", {"error": error})

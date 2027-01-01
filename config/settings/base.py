@@ -126,6 +126,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Authentication & Password Validation
 # ---------------------------------------------------------------------------
 AUTH_USER_MODEL = "accounts.User"
+AUTHENTICATION_BACKENDS = ["apps.accounts.backends.LimitedModelBackend"]
 LOGIN_URL = "/dashboard/login/"
 
 AUTH_PASSWORD_VALIDATORS = [
