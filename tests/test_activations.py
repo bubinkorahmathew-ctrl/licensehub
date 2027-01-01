@@ -57,6 +57,39 @@ def _decode_vf(envelope, pub_hex):
     return json.loads(raw)
 
 
+@pytest.mark.parametrize(
+    ("terms", "expected_type"),
+    [({"duration_days": 30}, None), ({"is_perpetual": True}, "perpetual")],
+)
+def test_tradeflow_v1_omits_empty_type_for_license_without_plan(client, tmp_path, terms, expected_type):
+    """TradeFlow accepts a missing `type` or `edition` but rejects an empty string."""
+    sk = _setup_signing_key(tmp_path)
+    customer = Customer.objects.create(company_name_en="No Plan Shop", email="noplan@test.local")
+    product = Product.objects.get(slug="tradeflow")
+    edition = Edition.objects.get(slug="professional")
+    _lic, key = issue_license(customer=customer, product=product, edition=edition, **terms)
+
+    for operation in ("activate", "verify"):
+        resp = client.post(
+            f"/v1/{operation}/",
+            {
+                "product": "tradeflow",
+                "device": "a" * 64,
+                "nonce": secrets.token_hex(32),
+                "ts": int(time.time()),
+            },
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Bearer {key}",
+        )
+        assert resp.status_code == 200
+        payload = _decode_v1(resp.json(), sk.public_key_hex)
+        assert payload["status"] == "active"
+        assert payload["edition"] == "pro"
+        assert "expires" in payload
+        assert payload.get("type") == expected_type
+        assert "" not in (payload.get("type"), payload.get("edition"))
+
+
 def test_tradeflow_v1_activate_verify_idempotent_capacity_and_refusals(client, tmp_path):
     sk = _setup_signing_key(tmp_path)
     customer = Customer.objects.create(company_name_en="TF Shop", email="tf@test.local")

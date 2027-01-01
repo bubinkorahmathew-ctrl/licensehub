@@ -139,10 +139,11 @@ def _build_v1_payload(
         limits.setdefault("warehouses", None)
         limits.setdefault("companies", 1)
 
+    # TradeFlow accepts a missing edition or type, but rejects an empty string.
+    optional = {"edition": snap.get("v1_edition_alias"), "type": snap.get("v1_type_alias")}
     return {
         **base,
-        "edition": snap.get("v1_edition_alias", ""),
-        "type": snap.get("v1_type_alias", ""),
+        **{name: value for name, value in optional.items() if value},
         "expires": expires_ts,  # MUST be present and literally null for perpetual
         "until": int(until_ts),
         "features": list(snap.get("features") or []),
