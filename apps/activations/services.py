@@ -139,6 +139,12 @@ def _build_v1_payload(
         limits.setdefault("warehouses", None)
         limits.setdefault("companies", 1)
 
+    features = set(snap.get("features") or [])
+    if product_code == "tradeflow" and "all" in features:
+        # Some V1 licenses carry "all", which TradeFlow does not know: send the real names.
+        features.remove("all")
+        features.update(lic.product.features.filter(is_active=True).values_list("code", flat=True))
+
     # TradeFlow accepts a missing edition or type, but rejects an empty string.
     optional = {"edition": snap.get("v1_edition_alias"), "type": snap.get("v1_type_alias")}
     return {
@@ -146,7 +152,7 @@ def _build_v1_payload(
         **{name: value for name, value in optional.items() if value},
         "expires": expires_ts,  # MUST be present and literally null for perpetual
         "until": int(until_ts),
-        "features": list(snap.get("features") or []),
+        "features": sorted(features),
         "limits": limits,
     }
 

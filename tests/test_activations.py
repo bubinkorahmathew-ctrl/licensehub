@@ -90,6 +90,41 @@ def test_tradeflow_v1_omits_empty_type_for_license_without_plan(client, tmp_path
         assert "" not in (payload.get("type"), payload.get("edition"))
 
 
+def test_tradeflow_v1_replaces_all_with_every_feature(client, tmp_path):
+    """Licenses migrated from V1 may carry "all", which TradeFlow does not recognise."""
+    sk = _setup_signing_key(tmp_path)
+    customer = Customer.objects.create(company_name_en="All Shop", email="all@test.local")
+    product = Product.objects.get(slug="tradeflow")
+    product.features.filter(code="barcode").update(is_active=False)
+    lic, key = issue_license(
+        customer=customer,
+        product=product,
+        edition=Edition.objects.get(slug="professional"),
+        features_override=["all"],
+    )
+
+    for operation in ("activate", "verify"):
+        resp = client.post(
+            f"/v1/{operation}/",
+            {
+                "product": "tradeflow",
+                "device": "a" * 64,
+                "nonce": secrets.token_hex(32),
+                "ts": int(time.time()),
+            },
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Bearer {key}",
+        )
+        assert resp.status_code == 200
+        features = _decode_v1(resp.json(), sk.public_key_hex)["features"]
+        assert {"sales", "pos", "purchase", "inventory", "bill_reading", "zatca"} <= set(features)
+        assert "all" not in features
+        assert "barcode" not in features
+
+    lic.refresh_from_db()
+    assert "all" in lic.entitlements_snapshot["features"]  # the stored license is unchanged
+
+
 def test_tradeflow_v1_activate_verify_idempotent_capacity_and_refusals(client, tmp_path):
     sk = _setup_signing_key(tmp_path)
     customer = Customer.objects.create(company_name_en="TF Shop", email="tf@test.local")
