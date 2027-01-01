@@ -1,6 +1,6 @@
 # Sparkwings License Hub 2.0 — Development Status
 
-**Last Updated:** 2026-12-30  
+**Last Updated:** 2027-01-01  
 **Target Directory:** `/opt/licensehub-v2` (internal port `8801`)  
 **Current Workspace:** `d:\My files\New project\LicenseHub`  
 **GitHub Repo:** `https://github.com/bubinkorahmathew-ctrl/licensehub.git`  
@@ -9,9 +9,9 @@
 ---
 
 ## Summary
-- **Completed:** **ALL 10 PHASES (1–10) COMPLETE**
+- **Completed:** **ALL 10 PHASES (1–10) COMPLETE** + Dashboard UI Forms (`Add Customer`, `Issue License` with show-once key & `Copy Key`, `Suspend`/`Reactivate`/`Rotate Key`, `Offline Activate (*.lic / *.vflic)`)
 - **Pending:** Server-side staging deployment & cutover on Ubuntu 24.04 LTS (follow `deploy/DEPLOYMENT_RUNBOOK.md`)
-- **Tests Passed / Failed:** **40 passed / 0 failed** (`pytest`, Django 5.2.20, 0 warnings; `makemigrations --check --dry-run`: `No changes detected`; Ruff: `All checks passed!`)
+- **Tests Passed / Failed:** **41 passed / 0 failed** (`pytest`, Django 5.2.20, 0 warnings; `makemigrations --check --dry-run`: `No changes detected`; Ruff: `All checks passed!`)
 - **Required Before Live Cutover:**
   1. Run the read-only export commands in `COMPATIBILITY_REPORT.md` §6 on the Ubuntu server to export existing `/opt/licensehub` data to JSONL.
   2. Copy `.env.example` → `.env` on `/opt/licensehub-v2` with strong unique random secrets.
@@ -33,5 +33,5 @@
 | **6** | `devices` (registry, signal sync, transfers, TradeFlow JSON import, recovery) | **Completed** | **31 passed / 0 failed** | `c4f6878` |
 | **7** | `billing` (payments, renewals, real MRR/ARR) & `notifications` (Celery Beat EN/AR) | **Completed** | **34 passed / 0 failed** | `e4ea505` |
 | **8** | `diagnostics` (`LIC-001`–`LIC-016`) & `portal` (isolated `/portal/` self-service) | **Completed** | **36 passed / 0 failed** | `42dabbe` |
-| **9** | `dashboard` (Bootstrap 5 Admin Portal, Chart.js, Light/Dark, EN LTR / AR RTL, Sparkwings branding) | **Completed** | **37 passed / 0 failed** | `4a397a2` |
-| **10** | Hardening, `import_legacy_v1`, `generate_signing_key`, secret scan, Nginx config, CI/CD, cutover runbook | **Completed** | **40 passed / 0 failed** | `deploy/`, `.github/workflows/ci.yml`, `apps/licensing/management/commands/`, `tests/test_phase10_security_and_migration.py` |
+| **9** | `dashboard` (Bootstrap 5 Admin Portal, Chart.js, Light/Dark, EN LTR / AR RTL, Sparkwings branding, UI forms) | **Completed** | **37 passed** *(+4 UI checks → 41 total)* | `4a397a2`, `3eecd51` |
+| **10** | Hardening, `import_legacy_v1`, `generate_signing_key`, secret scan, Nginx config, CI/CD, cutover runbook | **Completed** | **40 passed / 0 failed** *(41/41 post-UI)* | `03ebfa7` — `deploy/`, `.github/workflows/ci.yml`, `apps/licensing/management/commands/` |
