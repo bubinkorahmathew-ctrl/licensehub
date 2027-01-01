@@ -27,6 +27,7 @@ RUN pip install --no-cache-dir -r requirements/prod.txt
 COPY --chown=licensehub:licensehub manage.py pytest.ini ./
 COPY --chown=licensehub:licensehub config/ config/
 COPY --chown=licensehub:licensehub apps/ apps/
+COPY --chown=licensehub:licensehub templates/ templates/
 
 RUN mkdir -p /app/staticfiles /app/media \
     && chown -R licensehub:licensehub /app/staticfiles /app/media
