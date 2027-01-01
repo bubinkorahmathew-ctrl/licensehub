@@ -22,7 +22,12 @@ def release_device(
     mark_status: str = DeviceStatus.RELEASED,
 ) -> Device:
     """Atomically releases a device and its backing Activation, freeing the license seat."""
-    locked = Device.objects.select_for_update().select_related("license", "activation").get(pk=device.pk)
+    locked = (
+        # PostgreSQL cannot lock the nullable `activation` join.
+        Device.objects.select_for_update(of=("self", "license"))
+        .select_related("license", "activation")
+        .get(pk=device.pk)
+    )
     now = timezone.now()
     locked.status = mark_status
     locked.released_at = now
@@ -103,7 +108,8 @@ def create_transfer_request(
 def approve_transfer(transfer: DeviceTransfer, *, actor=None) -> DeviceTransfer:
     """Approves a pending transfer and releases the old device seat atomically."""
     locked = (
-        DeviceTransfer.objects.select_for_update()
+        # PostgreSQL cannot lock the nullable `old_device` join.
+        DeviceTransfer.objects.select_for_update(of=("self", "license"))
         .select_related("license", "old_device")
         .get(pk=transfer.pk)
     )

@@ -192,6 +192,20 @@ def issue_license(
     return lic, plaintext_key
 
 
+def _lookup_migrated_v1_license(raw_key: str) -> License | None:
+    """Finds a license migrated from V1 by its original SHA-256 digest."""
+    return (
+        License.objects.select_related("customer", "product", "edition", "plan")
+        .filter(
+            key_lookup_hash=crypto.compute_legacy_v1_digest(raw_key),
+            key_salt=crypto.LEGACY_SHA256_SALT,
+            is_legacy_key=True,
+            is_archived=False,
+        )
+        .first()
+    )
+
+
 def lookup_license_by_key(raw_key: str) -> License | None:
     """Indexed lookup + constant-time salted HMAC-SHA256 verification."""
     if not raw_key or len(raw_key.strip()) < 8 or len(raw_key.strip()) > 200:
@@ -203,7 +217,7 @@ def lookup_license_by_key(raw_key: str) -> License | None:
         .first()
     )
     if not lic:
-        return None
+        return _lookup_migrated_v1_license(raw_key)
     if not crypto.verify_key_digest(raw_key, lic.key_salt, lic.key_digest):
         return None
     return lic

@@ -57,7 +57,8 @@ def mark_payment_paid(payment: Payment, *, actor=None, reference_number: str = "
 def complete_renewal(renewal: Renewal, *, actor=None) -> Renewal:
     """Atomically extends license expiry and marks renewal (+ linked payment) completed."""
     locked = (
-        Renewal.objects.select_for_update()
+        # PostgreSQL cannot lock the nullable `payment` join.
+        Renewal.objects.select_for_update(of=("self", "license"))
         .select_related("license", "payment")
         .get(pk=renewal.pk)
     )

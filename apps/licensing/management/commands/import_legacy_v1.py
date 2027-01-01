@@ -1,6 +1,7 @@
 """Management command for idempotent, zero-plaintext migration from legacy V1 JSONL exports."""
 
 import json
+import re
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -85,10 +86,17 @@ class Command(BaseCommand):
                         ed_slug = "professional"
                     edition = Edition.objects.get(slug=ed_slug)
 
-                    # Hash plaintext legacy key immediately in memory — NEVER write/print plaintext!
-                    raw_key = str(record["activation_key"])
-                    hint, lookup_hash, salt, salted_digest = crypto.generate_key_hashes(raw_key)
-                    del raw_key
+                    if "key_sha256" in record:
+                        # V1 never stored the key, only SHA-256(key): keep that digest as it is.
+                        lookup_hash = salted_digest = str(record["key_sha256"])
+                        if not re.fullmatch(r"[0-9a-f]{64}", lookup_hash):
+                            raise CommandError(f"Invalid key_sha256 on line {line_no}.")
+                        hint, salt = "V1", crypto.LEGACY_SHA256_SALT
+                    else:
+                        # Hash plaintext legacy key immediately in memory — NEVER write/print plaintext!
+                        raw_key = str(record["activation_key"])
+                        hint, lookup_hash, salt, salted_digest = crypto.generate_key_hashes(raw_key)
+                        del raw_key
 
                     snapshot = build_entitlements_snapshot(
                         product=product,

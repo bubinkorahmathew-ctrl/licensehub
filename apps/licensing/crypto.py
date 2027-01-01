@@ -14,6 +14,9 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from django.conf import settings
 
+# key_salt marker for licenses migrated from V1, which kept only SHA-256(key), never the key itself.
+LEGACY_SHA256_SALT = "v1-sha256"
+
 KEY_ENTROPY_BYTES = 25  # 200 bits (>=192 bits required); encodes cleanly to 40 Base32 chars
 
 
@@ -62,6 +65,11 @@ def generate_key_hashes(raw_key: str) -> tuple[str, str, str, str]:
     lookup_hash = compute_key_lookup_hash(normalized)
     salted_digest = compute_key_salted_digest(normalized, salt)
     return hint, lookup_hash, salt, salted_digest
+
+
+def compute_legacy_v1_digest(raw_key: str) -> str:
+    """V1's stored digest. V1 keys are case-sensitive, so they must not be upper-cased."""
+    return hashlib.sha256(raw_key.strip().encode("utf-8")).hexdigest()
 
 
 def verify_key_digest(raw_key: str, salt: str, expected_digest: str) -> bool:

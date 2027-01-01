@@ -1,5 +1,6 @@
 """Phase 10 tests: zero secrets in repo, legacy V1 migration, keygen command, and V1 contract check."""
 
+import hashlib
 import io
 import json
 import secrets
@@ -155,3 +156,34 @@ def test_import_legacy_v1_dry_run_idempotency_and_zero_plaintext_leak(tmp_path, 
     assert decoded["type"] in {"", "trial", "monthly", "annual", "perpetual"}
     assert "expires" in decoded
     assert {"users", "pos", "branches"} <= set(decoded["limits"].keys())
+
+
+def test_import_legacy_v1_key_digest_keeps_original_key_working(tmp_path):
+    """V1 stored only SHA-256(key), and its keys are case-sensitive."""
+    legacy_key = "SW-" + secrets.token_urlsafe(32) + "aB"
+    digest = hashlib.sha256(legacy_key.encode()).hexdigest()
+    path = tmp_path / "v1.jsonl"
+    path.write_text(
+        "\n".join(
+            json.dumps(record)
+            for record in (
+                {"kind": "customer", "legacy_id": "c-1", "company_name_en": "Old", "email": "a@b.co"},
+                {
+                    "kind": "license",
+                    "legacy_id": "l-1",
+                    "license_uuid": str(uuid.uuid4()),
+                    "customer_legacy_id": "c-1",
+                    "product": "tradeflow",
+                    "type": "trial",
+                    "key_sha256": digest,
+                },
+            )
+        ),
+        encoding="utf-8",
+    )
+    call_command("import_legacy_v1", input=str(path), stdout=io.StringIO())
+
+    lic = License.objects.get(legacy_id="l-1")
+    assert lookup_license_by_key(legacy_key) == lic
+    assert lookup_license_by_key(legacy_key.swapcase()) is None
+    assert lookup_license_by_key(digest) is None
